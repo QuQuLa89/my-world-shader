@@ -25,6 +25,12 @@ jobs:
             "shaders/gbuffers_terrain.fsh"
             "shaders/gbuffers_water.vsh"
             "shaders/gbuffers_water.fsh"
+            "shaders/gbuffers_armor_glint.vsh"
+            "shaders/gbuffers_armor_glint.fsh"
+            "shaders/gbuffers_entities.vsh"
+            "shaders/gbuffers_entities.fsh"
+            "shaders/gbuffers_hand.vsh"
+            "shaders/gbuffers_hand.fsh"
           )
           missing=0
           for file in "${required_files[@]}"; do
