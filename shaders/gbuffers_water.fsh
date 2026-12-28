@@ -3,6 +3,7 @@
 uniform sampler2D texture;
 uniform sampler2D depthtex1;
 
+uniform mat4 gbufferModelView;
 uniform mat4 gbufferProjectionInverse;
 uniform float viewWidth;
 uniform float viewHeight;
@@ -95,7 +96,7 @@ void main() {
     float wave1 = waveNoise(waveUV1);
     float wave2 = waveNoise(waveUV2);
     vec2 waveOffset = vec2(wave1 - wave2, (wave1 + wave2) * 0.5 - 0.5) * 0.08;
-    vec3 waveNormal = normalize(normal + vec3(waveOffset.x, 0.0, waveOffset.y));
+    vec3 waveNormal = normalize(normal + mat3(gbufferModelView) * vec3(waveOffset.x, 0.0, waveOffset.y));
     
     // 濁ったターコイズブルーの吸光カラー設計
     // 濁ったターコイズブルーの吸光カラー設計（昼夜連動）
@@ -116,9 +117,15 @@ void main() {
     
     // 太陽光の微細な鏡面反射（スペキュラハイライト）
     vec3 lightDir = normalize(sunHeight >= 0.0 ? sunPosition : -sunPosition);
-    vec3 halfDir = normalize(lightDir + viewDir);
-    float NdotH = clamp(dot(waveNormal, halfDir), 0.0, 1.0);
-    float specular = pow(NdotH, 64.0) * fresnel * clamp(sunHeight * 2.0, 0.0, 1.0);
+    vec3 halfSum = lightDir + viewDir;
+    float specular = 0.0;
+    if (dot(halfSum, halfSum) > 1e-6) {
+        vec3 halfDir = normalize(halfSum);
+        float NdotH = clamp(dot(waveNormal, halfDir), 0.0, 1.0);
+        if (NdotH > 0.0) {
+            specular = pow(NdotH, 64.0) * fresnel * clamp(sunHeight * 2.0, 0.0, 1.0);
+        }
+    }
     vec3 specColor = vec3(0.85, 0.92, 0.96) * specular;
     
     // フレネルによる反射空色のブレンド

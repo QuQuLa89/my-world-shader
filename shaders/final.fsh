@@ -10,6 +10,7 @@ uniform sampler2D depthtex0;
 uniform mat4 gbufferProjection;
 uniform mat4 gbufferProjectionInverse;
 uniform mat4 gbufferModelViewInverse;
+uniform vec3 cameraPosition;
 uniform sampler2D shadowtex0;
 uniform mat4 shadowModelView;
 uniform mat4 shadowProjection;
@@ -24,7 +25,7 @@ uniform vec3 sunPosition;        // 太陽のビュー空間位置 (長さ100.0)
 
 uniform int heldBlockLightValue;  // メインハンド光源 (0~15)
 uniform int heldBlockLightValue2; // オフハンド光源 (0~15)
-uniform int isEyeInWater;          // 0: 空気中, 1: 水中, 2: 溶岩中
+uniform int isEyeInWater;          // 0: 空気中, 1: 水中, 2: 溶岩中, 3: 粉雪中
 
 uniform vec3 fogColor;                  // バニラ環境フォグ色
 uniform ivec2 eyeBrightnessSmooth;      // プレイヤーの周囲光度 (x: ブロック光, y: 空の光 0~240)
@@ -236,7 +237,7 @@ void main() {
     }
     // 4.5 Natural muted dark-crimson lava emission
     if (isLava) {
-        vec3 worldPos = (gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz;
+        vec3 worldPos = (gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz + cameraPosition;
         
         // Gentle bubbling pulsation
         float boilWave1 = sin(frameTimeCounter * 1.8 + dot(worldPos.xz, vec2(1.2, 0.9))) * 0.06;
@@ -245,7 +246,7 @@ void main() {
         
         // Convert yellow vanilla lava into deep dark-crimson without metallic overwrites
         vec3 deepCrimson = vec3(color.r * 1.12, color.g * 0.62, color.b * 0.18);
-        deepCrimson = pow(deepCrimson, vec3(1.25));
+        deepCrimson = pow(max(deepCrimson, vec3(1e-6)), vec3(1.25));
         
         // Subtle ember glow in hotter crevices
         float lavaLum = dot(color, vec3(0.299, 0.587, 0.114));
@@ -279,7 +280,7 @@ void main() {
     }
     vec3 godRayColor = vec3(0.85, 0.90, 0.96) * godRays;
 
-    // 7. 環境に応じた霧（水中: 深い青緑色 / 地上: 昼夜・洞窟連動型フォグ）
+    // 7. 環境に応じた霧（水中 / 溶岩中 / 粉雪中 / 地上: 昼夜・洞窟連動型フォグ）
     vec3 currentFog;
     float fogStart;
     float baseDensity;
@@ -297,6 +298,18 @@ void main() {
         color.g *= exp(-linearDist * 0.04);
         color.b *= exp(-linearDist * 0.025);
         color *= 0.65;
+    } else if (isEyeInWater == 2) {
+        // 溶岩中: 至近距離高密度の溶岩赤橙フォグ
+        currentFog = vec3(0.75, 0.22, 0.04);
+        fogStart = 0.25;
+        baseDensity = 1.8;
+    } else if (isEyeInWater == 3) {
+        // 粉雪中: 至近距離高密度の粉雪白灰フォグ
+        vec3 daySnowFog  = vec3(0.70, 0.75, 0.80);
+        vec3 darkSnowFog = vec3(0.18, 0.20, 0.23);
+        currentFog = mix(darkSnowFog, daySnowFog, envBrightness);
+        fogStart = 0.25;
+        baseDensity = 1.5;
     } else {
         // 地上: 昼夜・洞窟に連動した霧
         vec3 dayFogColor = vec3(0.40, 0.44, 0.48);
@@ -318,13 +331,17 @@ void main() {
     float fogFactor = 1.0 - exp(-baseDensity * fogDist);
 
     if (isSky) {
-        fogFactor = (isEyeInWater == 1) ? 0.98 : (0.88 + rainStrength * 0.10);
+        if (isEyeInWater == 2 || isEyeInWater == 3) {
+            fogFactor = 1.0;
+        } else {
+            fogFactor = (isEyeInWater == 1) ? 0.98 : (0.88 + rainStrength * 0.10);
+        }
     }
 
     fogFactor = clamp(fogFactor + mist * (1.0 - exp(-0.02 * fogDist)), 0.0, 1.0);
 
     // Fog and god rays blending with lava glow
-    float effectiveFog = isLava ? (fogFactor * 0.82) : fogFactor;
+    float effectiveFog = (isLava && isEyeInWater != 2 && isEyeInWater != 3) ? (fogFactor * 0.82) : fogFactor;
     color = mix(color + dynamicLight, currentFog, effectiveFog) + godRayColor;
 
     // 8. 輝度算出 & 彩度調整
