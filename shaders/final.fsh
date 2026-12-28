@@ -11,9 +11,6 @@ uniform mat4 gbufferProjection;
 uniform mat4 gbufferProjectionInverse;
 uniform mat4 gbufferModelViewInverse;
 uniform vec3 cameraPosition;
-uniform sampler2D shadowtex0;
-uniform mat4 shadowModelView;
-uniform mat4 shadowProjection;
 
 uniform float viewWidth;
 uniform float viewHeight;
