@@ -12,6 +12,7 @@ varying float isWaterFlag;
 varying float isLavaFlag;
 
 uniform mat4 gbufferModelViewInverse;
+uniform vec3 cameraPosition;
 
 void main() {
     texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
@@ -25,7 +26,7 @@ void main() {
     
     vec4 vPos = gl_ModelViewMatrix * gl_Vertex;
     viewPos = vPos.xyz;
-    worldPos = (gbufferModelViewInverse * vPos).xyz;
+    worldPos = (gbufferModelViewInverse * vPos).xyz + cameraPosition;
     
     gl_Position = ftransform();
 }
